@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
@@ -39,12 +40,22 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var roleStatusBadge: TextView
     private lateinit var roleButton: Button
+    private lateinit var openDefaultAppsButton: Button
+
+    private lateinit var fallbackSection: View
+    private lateinit var fallbackSwitch: SwitchCompat
+    private lateinit var fallbackSetupContainer: View
+    private lateinit var phonePermsBadge: TextView
+    private lateinit var phonePermsButton: Button
+    private lateinit var dndStatusBadge: TextView
+    private lateinit var dndButton: Button
 
     private lateinit var clearLogsButton: TextView
     private lateinit var emptyLogText: TextView
     private lateinit var logsContainer: LinearLayout
 
     private var contactsRequestedOnce = false
+    private var phonePermsRequestedOnce = false
 
     private val requestContactsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -58,9 +69,29 @@ class MainActivity : AppCompatActivity() {
             refreshUi()
         }
 
+    private val requestPhonePermsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            val allGranted = results.values.all { it }
+            if (!allGranted) {
+                val canAskAgain = shouldShowRequestPermissionRationale(Manifest.permission.READ_PHONE_STATE) ||
+                    shouldShowRequestPermissionRationale(Manifest.permission.READ_CALL_LOG)
+                if (!canAskAgain) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.contacts_open_settings_hint),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            refreshUi()
+        }
+
     private val requestRoleLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             refreshUi()
+            if (!RingerController.hasCallScreeningRole(this)) {
+                showRoleFallbackDialog()
+            }
         }
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
@@ -104,6 +135,15 @@ class MainActivity : AppCompatActivity() {
 
         roleStatusBadge = findViewById(R.id.roleStatusBadge)
         roleButton = findViewById(R.id.roleButton)
+        openDefaultAppsButton = findViewById(R.id.openDefaultAppsButton)
+
+        fallbackSection = findViewById(R.id.fallbackSection)
+        fallbackSwitch = findViewById(R.id.fallbackSwitch)
+        fallbackSetupContainer = findViewById(R.id.fallbackSetupContainer)
+        phonePermsBadge = findViewById(R.id.phonePermsBadge)
+        phonePermsButton = findViewById(R.id.phonePermsButton)
+        dndStatusBadge = findViewById(R.id.dndStatusBadge)
+        dndButton = findViewById(R.id.dndButton)
 
         clearLogsButton = findViewById(R.id.clearLogsButton)
         emptyLogText = findViewById(R.id.emptyLogText)
@@ -112,12 +152,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         enableSwitch.setOnCheckedChangeListener { _, isChecked ->
-            prefs.isServiceEnabled = isChecked
-            refreshUi()
+            if (prefs.isServiceEnabled != isChecked) {
+                prefs.isServiceEnabled = isChecked
+                refreshUi()
+            }
         }
 
         hiddenSwitch.setOnCheckedChangeListener { _, isChecked ->
-            prefs.silenceHiddenNumbers = isChecked
+            if (prefs.silenceHiddenNumbers != isChecked) {
+                prefs.silenceHiddenNumbers = isChecked
+            }
         }
 
         contactsButton.setOnClickListener {
@@ -136,6 +180,41 @@ class MainActivity : AppCompatActivity() {
             requestCallScreeningRole()
         }
 
+        openDefaultAppsButton.setOnClickListener {
+            openDefaultAppsSettings()
+        }
+
+        fallbackSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (prefs.fallbackModeEnabled != isChecked) {
+                prefs.fallbackModeEnabled = isChecked
+                refreshUi()
+            }
+        }
+
+        phonePermsButton.setOnClickListener {
+            if (RingerController.hasFallbackPhonePermissions(this)) {
+                return@setOnClickListener
+            }
+            val canAsk = !phonePermsRequestedOnce ||
+                shouldShowRequestPermissionRationale(Manifest.permission.READ_PHONE_STATE) ||
+                shouldShowRequestPermissionRationale(Manifest.permission.READ_CALL_LOG)
+            if (!canAsk) {
+                openAppSettings()
+            } else {
+                phonePermsRequestedOnce = true
+                requestPhonePermsLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.READ_PHONE_STATE,
+                        Manifest.permission.READ_CALL_LOG
+                    )
+                )
+            }
+        }
+
+        dndButton.setOnClickListener {
+            openDndSettings()
+        }
+
         clearLogsButton.setOnClickListener {
             prefs.clearLogs()
             refreshUi()
@@ -149,13 +228,58 @@ class MainActivity : AppCompatActivity() {
                 refreshUi()
                 return
             }
-            val intent = manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
-            requestRoleLauncher.launch(intent)
+            val launched = runCatching {
+                val intent = manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
+                requestRoleLauncher.launch(intent)
+            }.isSuccess
+            if (!launched) {
+                showRoleFallbackDialog()
+            }
         } else {
-            Toast.makeText(this, getString(R.string.role_fallback_hint), Toast.LENGTH_LONG).show()
-            val intent = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-            runCatching { startActivity(intent) }
+            showRoleFallbackDialog()
         }
+    }
+
+    private fun showRoleFallbackDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.role_dialog_title)
+            .setMessage(R.string.role_dialog_message)
+            .setPositiveButton(R.string.role_dialog_open_default) { _, _ ->
+                openDefaultAppsSettings()
+            }
+            .setNeutralButton(R.string.role_dialog_use_fallback) { _, _ ->
+                prefs.fallbackModeEnabled = true
+                refreshUi()
+            }
+            .setNegativeButton(R.string.role_dialog_cancel, null)
+            .show()
+    }
+
+    private fun openDefaultAppsSettings() {
+        val intents = listOf(
+            Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in intents) {
+            if (runCatching { startActivity(intent) }.isSuccess) {
+                Toast.makeText(this, getString(R.string.role_fallback_hint), Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+        Toast.makeText(this, getString(R.string.settings_open_error), Toast.LENGTH_LONG).show()
+    }
+
+    private fun openDndSettings() {
+        val intents = listOf(
+            Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in intents) {
+            if (runCatching { startActivity(intent) }.isSuccess) {
+                return
+            }
+        }
+        Toast.makeText(this, getString(R.string.settings_open_error), Toast.LENGTH_LONG).show()
     }
 
     private fun openAppSettings() {
@@ -163,66 +287,80 @@ class MainActivity : AppCompatActivity() {
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.fromParts("package", packageName, null)
         )
-        startActivity(intent)
+        runCatching { startActivity(intent) }
     }
 
     private fun refreshUi() {
         val hasContacts = ContactLookupHelper.hasContactsPermission(this)
-        val hasRole = roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
+        val hasRole = RingerController.hasCallScreeningRole(this)
+        val hasPhonePerms = RingerController.hasFallbackPhonePermissions(this)
+        val hasDnd = RingerController.hasDndPolicyAccess(this)
+        val fallbackOn = prefs.fallbackModeEnabled
+        val fallbackReady = fallbackOn && hasPhonePerms && hasDnd
         val isEnabled = prefs.isServiceEnabled
 
         enableSwitch.isChecked = isEnabled
         hiddenSwitch.isChecked = prefs.silenceHiddenNumbers
+        fallbackSwitch.isChecked = fallbackOn
 
         silencedCountText.text = getString(R.string.silenced_count_format, prefs.silencedCount)
 
         when {
-            !hasContacts || !hasRole -> {
-                statusCard.setBackgroundResource(R.drawable.bg_status_warning)
-                statusTitle.text = getString(R.string.status_setup_needed)
-                statusSubtitle.text = when {
-                    !hasContacts && !hasRole -> getString(R.string.status_missing_both)
-                    !hasContacts -> getString(R.string.status_missing_contacts)
-                    else -> getString(R.string.status_missing_role)
-                }
-            }
-            isEnabled -> {
-                statusCard.setBackgroundResource(R.drawable.bg_status_active)
-                statusTitle.text = getString(R.string.status_active)
-                statusSubtitle.text = getString(R.string.status_active_subtitle)
-            }
-            else -> {
+            !isEnabled -> {
                 statusCard.setBackgroundResource(R.drawable.bg_status_paused)
                 statusTitle.text = getString(R.string.status_paused)
                 statusSubtitle.text = getString(R.string.status_paused_subtitle)
             }
+            hasContacts && hasRole -> {
+                statusCard.setBackgroundResource(R.drawable.bg_status_active)
+                statusTitle.text = getString(R.string.status_active)
+                statusSubtitle.text = getString(R.string.status_active_subtitle)
+            }
+            hasContacts && fallbackReady -> {
+                statusCard.setBackgroundResource(R.drawable.bg_status_active)
+                statusTitle.text = getString(R.string.status_active_fallback)
+                statusSubtitle.text = getString(R.string.status_active_fallback_subtitle)
+            }
+            else -> {
+                statusCard.setBackgroundResource(R.drawable.bg_status_warning)
+                statusTitle.text = getString(R.string.status_setup_needed)
+                statusSubtitle.text = when {
+                    !hasContacts && !hasRole && !fallbackReady -> getString(R.string.status_missing_both)
+                    !hasContacts -> getString(R.string.status_missing_contacts)
+                    else -> getString(R.string.status_missing_role)
+                }
+            }
         }
 
-        if (hasContacts) {
-            contactsStatusBadge.text = getString(R.string.badge_granted)
-            contactsStatusBadge.setBackgroundResource(R.drawable.bg_badge_green)
-            contactsStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.green_text))
-            contactsButton.visibility = View.GONE
-        } else {
-            contactsStatusBadge.text = getString(R.string.badge_required)
-            contactsStatusBadge.setBackgroundResource(R.drawable.bg_badge_amber)
-            contactsStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.amber_text))
-            contactsButton.visibility = View.VISIBLE
-        }
+        updateBadgeAndButton(hasContacts, contactsStatusBadge, contactsButton, grantedRes = R.string.badge_granted)
+        updateBadgeAndButton(hasRole, roleStatusBadge, roleButton, grantedRes = R.string.badge_active)
+        openDefaultAppsButton.visibility = if (hasRole) View.GONE else View.VISIBLE
 
-        if (hasRole) {
-            roleStatusBadge.text = getString(R.string.badge_active)
-            roleStatusBadge.setBackgroundResource(R.drawable.bg_badge_green)
-            roleStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.green_text))
-            roleButton.visibility = View.GONE
-        } else {
-            roleStatusBadge.text = getString(R.string.badge_required)
-            roleStatusBadge.setBackgroundResource(R.drawable.bg_badge_amber)
-            roleStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.amber_text))
-            roleButton.visibility = View.VISIBLE
-        }
+        fallbackSection.visibility = if (hasRole) View.GONE else View.VISIBLE
+        fallbackSetupContainer.visibility = if (!hasRole && fallbackOn) View.VISIBLE else View.GONE
+        updateBadgeAndButton(hasPhonePerms, phonePermsBadge, phonePermsButton, grantedRes = R.string.badge_granted)
+        updateBadgeAndButton(hasDnd, dndStatusBadge, dndButton, grantedRes = R.string.badge_granted)
 
         renderRecentCalls(prefs.getRecentCalls())
+    }
+
+    private fun updateBadgeAndButton(
+        granted: Boolean,
+        badge: TextView,
+        button: Button,
+        grantedRes: Int
+    ) {
+        if (granted) {
+            badge.text = getString(grantedRes)
+            badge.setBackgroundResource(R.drawable.bg_badge_green)
+            badge.setTextColor(ContextCompat.getColor(this, R.color.green_text))
+            button.visibility = View.GONE
+        } else {
+            badge.text = getString(R.string.badge_required)
+            badge.setBackgroundResource(R.drawable.bg_badge_amber)
+            badge.setTextColor(ContextCompat.getColor(this, R.color.amber_text))
+            button.visibility = View.VISIBLE
+        }
     }
 
     private fun renderRecentCalls(entries: List<ScreenedCallEntry>) {

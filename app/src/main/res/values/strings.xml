@@ -5,10 +5,12 @@
 
     <string name="status_active">Protection Active</string>
     <string name="status_active_subtitle">Unsaved numbers will ring silently without sound or vibration.</string>
+    <string name="status_active_fallback">Protection Active (Fallback Mode)</string>
+    <string name="status_active_fallback_subtitle">Unsaved incoming calls will auto-mute your ringer while ringing.</string>
     <string name="status_setup_needed">Setup Required</string>
-    <string name="status_missing_both">Grant Contacts access and enable the Call Screening role below.</string>
+    <string name="status_missing_both">Grant Contacts access and enable Call Screening (or Fallback Mode) below.</string>
     <string name="status_missing_contacts">Grant Contacts permission so saved callers ring normally.</string>
-    <string name="status_missing_role">Set this app as your Call Screening service to intercept calls.</string>
+    <string name="status_missing_role">Enable Call Screening role, or turn on Fallback Mode below if your phone blocks it.</string>
     <string name="status_paused">Protection Paused</string>
     <string name="status_paused_subtitle">All incoming calls will ring normally until you re-enable protection.</string>
 
@@ -28,6 +30,23 @@
     <string name="step_role_title">2. Call Screening Role</string>
     <string name="step_role_desc">Allows Android to ask this app before ringing incoming calls.</string>
     <string name="btn_enable_role">Enable Call Screening</string>
+    <string name="btn_open_default_apps">Open Default Apps Manually</string>
+
+    <string name="section_fallback">Alternative: Fallback Mode (If Role Blocked)</string>
+    <string name="fallback_title">Use Ringer Auto-Mute Fallback</string>
+    <string name="fallback_desc">For ColorOS / Realme / MIUI phones that block the Call Screening popup. Mutes ringer when an unsaved call rings and restores it afterward.</string>
+    <string name="step_phone_perms_title">Phone &amp; Call Log Permission</string>
+    <string name="step_phone_perms_desc">Needed in Fallback Mode to detect the incoming caller number.</string>
+    <string name="btn_grant_phone_perms">Grant Phone &amp; Call Log</string>
+    <string name="step_dnd_title">Do Not Disturb Access</string>
+    <string name="step_dnd_desc">Required by Android so the app can switch ringer to silent during unsaved calls.</string>
+    <string name="btn_grant_dnd">Allow Do Not Disturb Access</string>
+
+    <string name="role_dialog_title">Call Screening Popup Blocked</string>
+    <string name="role_dialog_message">Your phone closed or blocked the system Call Screening dialog (common on Oppo, Realme, OnePlus, and Xiaomi).\n\nOption 1: Open Default Apps → Caller ID &amp; spam app → select Silence Unsaved.\n\nOption 2: Turn on Fallback Mode right here in the app.</string>
+    <string name="role_dialog_open_default">Open Default Apps</string>
+    <string name="role_dialog_use_fallback">Use Fallback Mode</string>
+    <string name="role_dialog_cancel">Close</string>
 
     <string name="badge_granted">Granted</string>
     <string name="badge_active">Active</string>
@@ -45,6 +64,7 @@
     <string name="log_allowed_hidden">Hidden Allowed</string>
 
     <string name="info_footer">Calls from unsaved numbers are only silenced—never blocked or rejected—so they still appear in your call history if you need to call back.</string>
-    <string name="contacts_open_settings_hint">Please enable Contacts permission in App Settings.</string>
+    <string name="contacts_open_settings_hint">Please enable the permission in App Settings.</string>
     <string name="role_fallback_hint">Open Default Apps and set Silence Unsaved as Caller ID &amp; spam app.</string>
+    <string name="settings_open_error">Could not open Settings screen automatically. Please open phone Settings → Apps → Default apps.</string>
 </resources>
