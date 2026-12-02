@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Silence Unsaved</string>
+    <string name="app_subtitle">Automatically silence incoming calls from numbers not saved in your contacts.</string>
+
+    <string name="status_active">Protection Active</string>
+    <string name="status_active_subtitle">Unsaved numbers will ring silently without sound or vibration.</string>
+    <string name="status_setup_needed">Setup Required</string>
+    <string name="status_missing_both">Grant Contacts access and enable the Call Screening role below.</string>
+    <string name="status_missing_contacts">Grant Contacts permission so saved callers ring normally.</string>
+    <string name="status_missing_role">Set this app as your Call Screening service to intercept calls.</string>
+    <string name="status_paused">Protection Paused</string>
+    <string name="status_paused_subtitle">All incoming calls will ring normally until you re-enable protection.</string>
+
+    <string name="silenced_count_format">Calls silenced: %d</string>
+
+    <string name="section_controls">Controls</string>
+    <string name="toggle_enable_title">Silence Unsaved Calls</string>
+    <string name="toggle_enable_desc">Mute ringer &amp; vibration for numbers not in Contacts</string>
+    <string name="toggle_hidden_title">Silence Private / Hidden Numbers</string>
+    <string name="toggle_hidden_desc">Also silence calls with withheld or unknown caller ID</string>
+
+    <string name="section_setup">Required Setup (2 Steps)</string>
+    <string name="step_contacts_title">1. Contacts Permission</string>
+    <string name="step_contacts_desc">Used locally to check if an incoming number is saved.</string>
+    <string name="btn_grant_contacts">Grant Contacts Access</string>
+
+    <string name="step_role_title">2. Call Screening Role</string>
+    <string name="step_role_desc">Allows Android to ask this app before ringing incoming calls.</string>
+    <string name="btn_enable_role">Enable Call Screening</string>
+
+    <string name="badge_granted">Granted</string>
+    <string name="badge_active">Active</string>
+    <string name="badge_required">Required</string>
+
+    <string name="section_recent_calls">Recent Screened Calls</string>
+    <string name="btn_clear_logs">Clear</string>
+    <string name="empty_logs">No incoming calls screened yet.</string>
+
+    <string name="log_silenced">Silenced</string>
+    <string name="log_allowed">Allowed</string>
+    <string name="log_allowed_saved">Saved Contact</string>
+    <string name="log_allowed_paused">Paused</string>
+    <string name="log_allowed_no_perm">No Contacts Perm</string>
+    <string name="log_allowed_hidden">Hidden Allowed</string>
+
+    <string name="info_footer">Calls from unsaved numbers are only silenced—never blocked or rejected—so they still appear in your call history if you need to call back.</string>
+    <string name="contacts_open_settings_hint">Please enable Contacts permission in App Settings.</string>
+    <string name="role_fallback_hint">Open Default Apps and set Silence Unsaved as Caller ID &amp; spam app.</string>
+</resources>
